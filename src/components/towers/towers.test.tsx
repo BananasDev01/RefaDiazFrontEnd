@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import { SnackbarProvider } from '../../contexts/SnackbarContext';
 import { server } from '../../mocks/server';
 import { TowersAdminPage } from '../../pages/Admin/TowersAdminPage';
-import { TowerAssignInput } from '../../pages/ServiceOrders/TowerAssignInput';
 import type { WorkshopTower } from '../../types/serviceOrder.types';
 import { TowerPicker } from './TowerPicker';
 
@@ -49,24 +48,6 @@ describe('torres', () => {
     expect(screen.getByText('2V la tiene BMW X3 (5012). Se intercambian.')).toBeInTheDocument();
     fireEvent.click(occupied);
     await waitFor(() => expect(assigned).toEqual({ towerExternalId: towers[1].externalId }));
-  });
-
-  it('en el corte diario una torre que no existe no se guarda', async () => {
-    let calls = 0;
-    server.use(http.put(`${apiBaseUrl}/services/${ORDER}/tower`, () => { calls += 1; return HttpResponse.json(towers); }));
-    wrap(<TowerAssignInput index={0} serviceExternalId={ORDER} current={null} towers={towers} />);
-    const input = screen.getByRole('textbox', { name: 'Torre' });
-    fireEvent.change(input, { target: { value: '9z' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(await screen.findByText('No existe la torre «9Z».')).toBeInTheDocument();
-    fireEvent.change(input, { target: { value: '1v' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    await waitFor(() => expect(calls).toBe(1));
-    // Leaving the field after Enter does not save it again.
-    fireEvent.blur(input);
-    fireEvent.change(input, { target: { value: '2v' } });
-    fireEvent.blur(input);
-    await waitFor(() => expect(calls).toBe(2));
   });
 
   it('administra nombres y colores y no deja repetir nombres', async () => {

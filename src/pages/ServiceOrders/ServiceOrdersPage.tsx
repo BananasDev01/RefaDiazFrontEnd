@@ -20,10 +20,11 @@ import {
 } from '@mui/material';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { TowerChip } from '../../components/towers/TowerChip';
+import { TowerPicker } from '../../components/towers/TowerPicker';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { useWorkshopTowers } from '../../hooks/useTowers';
 import { useServiceOrders, useServiceOrderStatusCounts } from '../../hooks/useServiceOrders';
-import type { ServiceOrderCategory, ServiceOrderSearchParams } from '../../types/serviceOrder.types';
+import type { ServiceOrder, ServiceOrderCategory, ServiceOrderSearchParams } from '../../types/serviceOrder.types';
 import {
   daysSince,
   detectSearchField,
@@ -37,7 +38,6 @@ import {
   snapshotPlate,
   snapshotVehicleHeadline,
 } from './serviceOrderUtils';
-import { TowerAssignInput } from './TowerAssignInput';
 import { AgePill, CategoryIcon, PageCanvas, PageContainer, PlateBadge } from './ui';
 import { cardSx, inputSx, tone } from './tokens';
 
@@ -117,7 +117,7 @@ export const ServiceOrdersPage = () => {
     : 'Cualquier fecha';
   const inWorkshop = status === 'IN_PROGRESS';
   const showTowers = inWorkshop && !archived;
-  const { towers } = useWorkshopTowers(showTowers);
+  const [towerPicker, setTowerPicker] = useState<{ anchor: HTMLElement; order: ServiceOrder } | null>(null);
   const rowGrid = showTowers ? `${TOWER_COLUMN}px minmax(0, 1fr)` : '1fr';
 
   return (
@@ -264,14 +264,18 @@ export const ServiceOrdersPage = () => {
                   </Typography>
                   <Typography sx={{ color: tone.faint }}>{hasFilters ? 'Revisa lo que escribiste o limpia los filtros.' : 'Las órdenes aparecerán aquí al registrarlas.'}</Typography>
                 </Stack>
-              ) : orders.map((order, index) => {
+              ) : orders.map((order) => {
                 const days = daysSince(order.serviceDate);
                 const { headline, detail } = snapshotVehicleHeadline(order);
                 return (
                   <Box key={order.externalId} sx={{ display: 'grid', gridTemplateColumns: rowGrid, alignItems: 'center', borderBottom: 1, borderColor: tone.divider }}>
                   {showTowers && (
                     <Box sx={{ pl: 2.5, py: 1 }}>
-                      <TowerAssignInput index={index} serviceExternalId={order.externalId} current={order.tower} towers={towers} />
+                      <TowerChip
+                        tower={order.tower}
+                        ariaLabel={order.tower ? `Torre ${order.tower.name}, cambiar` : 'Asignar torre'}
+                        onClick={(event) => setTowerPicker({ anchor: event.currentTarget, order })}
+                      />
                     </Box>
                   )}
                   <Box
@@ -323,6 +327,15 @@ export const ServiceOrdersPage = () => {
               </Box>
             </Box>
           </Box>
+        )}
+        {towerPicker && (
+          <TowerPicker
+            anchorEl={towerPicker.anchor}
+            onClose={() => setTowerPicker(null)}
+            serviceExternalId={towerPicker.order.externalId}
+            currentTowerId={towerPicker.order.tower?.externalId ?? null}
+            vehicleLabel={snapshotVehicleHeadline(towerPicker.order).headline}
+          />
         )}
       </PageContainer>
     </PageCanvas>
