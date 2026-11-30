@@ -11,7 +11,6 @@ import {
   updateServiceOrder,
 } from '../services/ServiceOrderService';
 import type {
-  ServiceOrderCategory,
   ServiceOrderCreateRequest,
   ServiceOrderSearchParams,
   ServiceOrderUpdateRequest,
@@ -111,12 +110,17 @@ export const useServiceOrderMutations = () => {
 
 const serviceOrderStatuses = ['IN_PROGRESS', 'COMPLETED'] as const;
 
-export const useServiceOrderStatusCounts = (clientId?: number, category?: ServiceOrderCategory) => {
+/** Orders per status tab for the same search, category and dates shown in the list. */
+export const useServiceOrderStatusCounts = (filters: Omit<ServiceOrderSearchParams, 'status' | 'limit' | 'offset'> = {}) => {
   const queries = useQueries({
-    queries: serviceOrderStatuses.map((status) => ({
-      queryKey: serviceOrderQueryKeys.list({ status, clientId, category, limit: 1, offset: 0 }),
-      queryFn: () => searchServiceOrders({ status, clientId, category, limit: 1, offset: 0 }),
-    })),
+    queries: serviceOrderStatuses.map((status) => {
+      const params: ServiceOrderSearchParams = { ...filters, status, limit: 1, offset: 0 };
+      return {
+        queryKey: serviceOrderQueryKeys.list(params),
+        queryFn: () => searchServiceOrders(params),
+        placeholderData: (previous: Awaited<ReturnType<typeof searchServiceOrders>> | undefined) => previous,
+      };
+    }),
   });
 
   return serviceOrderStatuses.reduce<Record<(typeof serviceOrderStatuses)[number], number | undefined>>(

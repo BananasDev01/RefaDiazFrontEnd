@@ -113,7 +113,24 @@ export const ServiceOrderEditor = ({ order: initialOrder, failureTypes, draftId,
   const vehicle = category === 'VEHICLE' ? client?.vehicles.find((candidate) => candidate.clientVehicleId === clientVehicleId) : undefined;
   const back = returnTo ?? `/service-orders`;
 
-  const leaveTo = (path: string) => {
+  const [missingReasonExit, setMissingReasonExit] = useState<string | null>(null);
+  const leaveTo = async (path: string, confirmedWithoutReason = false) => {
+    const values = methods.getValues();
+    // A new capture warns before leaving without the reason, so nobody thinks it was lost.
+    if (!initialOrder && !confirmedWithoutReason && !values.reportedFailureSummary.trim() && await serviceOrderSchema.isValid(values)) {
+      setMissingReasonExit(path);
+      return;
+    }
+    // A new capture is saved right away instead of waiting for the idle save.
+    if (!initialOrder && !autosave.synced && await serviceOrderSchema.isValid(values)) {
+      try {
+        await autosave.save();
+        navigate(path);
+        return;
+      } catch {
+        // The local copy stays; the question below decides.
+      }
+    }
     if (autosave.synced || !isDirty || window.confirm('Hay cambios sin guardar en el servidor. Se conservará la copia de este equipo. ¿Salir?')) navigate(path);
   };
   const leaveRef = useRef(leaveTo);
@@ -184,7 +201,7 @@ export const ServiceOrderEditor = ({ order: initialOrder, failureTypes, draftId,
         <Box component="form" noValidate onSubmit={(event) => void saveChanges(event)}>
           <Box sx={{ position: 'sticky', top: APP_BAR_HEIGHT, zIndex: 10, bgcolor: tone.card, borderBottom: 1, borderColor: tone.border }}>
             <PageContainer sx={{ py: 1.75, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
-              <Button startIcon={<ChevronLeftIcon />} onClick={() => leaveTo(back)} sx={{ fontWeight: 500, pl: 0.5 }}>
+              <Button startIcon={<ChevronLeftIcon />} onClick={() => void leaveTo(back)} sx={{ fontWeight: 500, pl: 0.5 }}>
                 {returnTo?.startsWith(`/clients/`) ? 'Cliente' : 'Órdenes'}
               </Button>
               <Box sx={{ width: '1px', height: 28, bgcolor: tone.border }} />
@@ -255,7 +272,7 @@ export const ServiceOrderEditor = ({ order: initialOrder, failureTypes, draftId,
 
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1fr) 380px' }, gap: 3, alignItems: 'start' }}>
               <Box component="fieldset" disabled={readOnly} sx={{ border: 0, p: 0, m: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-                <ReceptionSection readOnly={readOnly} onOpenClient={openClient} />
+                <ReceptionSection readOnly={readOnly} isNew={!initialOrder} onOpenClient={openClient} />
                 <DiagnosisSection failureTypes={failureTypes} readOnly={readOnly} />
                 <ConditionsSection readOnly={readOnly} />
               </Box>
@@ -280,6 +297,16 @@ export const ServiceOrderEditor = ({ order: initialOrder, failureTypes, draftId,
         </Box>
 
         {pdf.dialog}
+        <Dialog open={missingReasonExit !== null} onClose={() => setMissingReasonExit(null)} maxWidth="xs" fullWidth>
+          <DialogTitle>Falta el motivo de ingreso</DialogTitle>
+          <DialogContent>
+            <Typography>La orden ya queda guardada en «En progreso», pero no tiene motivo de ingreso. ¿Quieres capturarlo antes de salir?</Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button color="inherit" onClick={() => { const path = missingReasonExit; setMissingReasonExit(null); if (path) void leaveTo(path, true); }}>Salir así</Button>
+            <Button variant="contained" disableElevation onClick={() => { setMissingReasonExit(null); requestAnimationFrame(() => methods.setFocus('reportedFailureSummary')); }}>Capturar motivo</Button>
+          </DialogActions>
+        </Dialog>
         <Dialog open={transition !== null} onClose={() => !busy && setTransition(null)} maxWidth="xs" fullWidth>
           <DialogTitle>{transition === 'complete' ? 'Completar y entregar' : transition === 'restore' ? 'Restaurar orden' : order ? 'Eliminar orden' : 'Descartar captura'}</DialogTitle>
           <DialogContent>

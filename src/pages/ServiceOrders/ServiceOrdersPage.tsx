@@ -103,7 +103,14 @@ export const ServiceOrdersPage = () => {
   }, [category, dateFrom, dateTo, debouncedQuery, page, searchField, status]);
 
   const { data, isLoading, isFetching, isError, error, refetch } = useServiceOrders(filters, !invalidDates);
-  const counts = useServiceOrderStatusCounts(undefined, category);
+  // The tab counts follow the search, so «Kia Rio» shows how many are in each tab.
+  const countFilters = useMemo(() => ({
+    category: filters.category,
+    dateFrom: filters.dateFrom,
+    dateTo: filters.dateTo,
+    ...(debouncedQuery ? { [searchField]: debouncedQuery } : {}),
+  }), [filters.category, filters.dateFrom, filters.dateTo, debouncedQuery, searchField]);
+  const counts = useServiceOrderStatusCounts(countFilters);
   const orders = data?.data ?? [];
   const total = data?.pagination.total ?? 0;
   // A search with no results may match a deleted folio; say so instead of «nothing found».
@@ -288,8 +295,8 @@ export const ServiceOrdersPage = () => {
                       <Box component="span" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.25, minWidth: 0 }}>
                         <CategoryIcon category={order.category} />
                         <Box component="span" title={headline} sx={{ fontSize: 16, fontWeight: 700, color: order.category === 'PART' ? tone.partInk : tone.primary, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{headline}</Box>
+                        {snapshotColor(order) && <Box component="span" sx={{ color: tone.ink, fontSize: 15, fontWeight: 700 }}>· {snapshotColor(order)}</Box>}
                         {detail && <Box component="span" sx={{ color: tone.muted, fontSize: 13 }}>{detail}</Box>}
-                        {snapshotColor(order) && <Box component="span" sx={{ color: tone.muted, fontSize: 13 }}>· {snapshotColor(order)}</Box>}
                         <PlateBadge plate={snapshotPlate(order)} size="sm" />
                       </Box>
                       <Box component="span" sx={{ display: 'block', color: tone.faint, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -297,7 +304,7 @@ export const ServiceOrdersPage = () => {
                       </Box>
                     </Box>
                     <Box component="span" sx={{ minWidth: 0 }}>
-                      <Box component="span" sx={{ display: 'block', fontWeight: 500, color: tone.text, fontSize: 14 }}>{snapshotClientName(order)}</Box>
+                      <Box component="span" sx={{ display: 'block', fontWeight: 400, color: tone.muted, fontSize: 14 }}>{snapshotClientName(order)}</Box>
                       <Box component="span" sx={{ display: 'block', color: tone.faint, fontSize: 12 }}>{snapshotPhones(order)}</Box>
                     </Box>
                     {archived ? (

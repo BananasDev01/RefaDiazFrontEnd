@@ -624,6 +624,8 @@ export interface components {
             version?: string;
             color?: string;
             plate?: string;
+            /** @description Número de serie del radiador; «SIN SERIE» si no tiene. Se copia a cada orden del vehículo. */
+            radiatorSerialNumber?: string;
             comments?: string;
         };
         VehicleResponse: {
@@ -637,6 +639,7 @@ export interface components {
             color?: components["schemas"]["NullableString"];
             plate?: components["schemas"]["NullableString"];
             plateNormalized?: components["schemas"]["NullableString"];
+            radiatorSerialNumber?: components["schemas"]["NullableString"];
             comments?: components["schemas"]["NullableString"];
             active: boolean;
             carModel?: components["schemas"]["CarModelSummary"] | null;

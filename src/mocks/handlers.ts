@@ -221,6 +221,7 @@ const originalMockClients: Client[] = [
         color: 'Gris',
         plate: 'RKU483B',
         plateNormalized: 'RKU483B',
+        radiatorSerialNumber: '22553',
         comments: null,
         active: true,
         carModel: {
@@ -278,6 +279,7 @@ const vehicleFromInput = (input: ClientVehicleInput, clientVehicleId: number) =>
     color: input.color ?? null,
     plate: input.plate ?? null,
     plateNormalized: input.plate?.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() ?? null,
+    radiatorSerialNumber: input.radiatorSerialNumber ?? null,
     comments: input.comments ?? null,
     active: true,
     carModel: carModel

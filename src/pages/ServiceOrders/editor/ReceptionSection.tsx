@@ -20,7 +20,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { memo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Controller, useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { useClient } from '../../../hooks/useClients';
 import type { ServiceOrderCategory, ServiceOrderFormValues } from '../../../types/serviceOrder.types';
@@ -49,11 +49,13 @@ const SummaryTile = ({ icon, caption, title, detail, note, actions }: { icon: Re
 
 interface ReceptionSectionProps {
   readOnly: boolean;
+  /** A capture that has not loaded an existing order: its first vehicle fills the serial too. */
+  isNew: boolean;
   onOpenClient: (clientId: number) => void;
 }
 
-export const ReceptionSection = memo(({ readOnly, onOpenClient }: ReceptionSectionProps) => {
-  const { control, setValue } = useFormContext<ServiceOrderFormValues>();
+export const ReceptionSection = memo(({ readOnly, isNew, onOpenClient }: ReceptionSectionProps) => {
+  const { control, setValue, getValues, clearErrors } = useFormContext<ServiceOrderFormValues>();
   const { errors } = useFormState({ control, name: ['clientId', 'clientVehicleId', 'partDescription', 'serviceDate', 'reportedFailureSummary'] });
   const category = useWatch({ control, name: 'category' });
   const isPart = category === 'PART';
@@ -64,6 +66,24 @@ export const ReceptionSection = memo(({ readOnly, onOpenClient }: ReceptionSecti
   const [picking, setPicking] = useState(false);
   const [vehicleMenu, setVehicleMenu] = useState<HTMLElement | null>(null);
   const [addingVehicle, setAddingVehicle] = useState(false);
+
+  // The radiator serial belongs to the vehicle: choosing one brings its serial to
+  // the order, unless the order already has a different one typed by hand.
+  const seenVehicleId = useRef<number | null | undefined>(undefined);
+  const lastFilledSerial = useRef('');
+  useEffect(() => {
+    if (!vehicle || isPart || readOnly || seenVehicleId.current === vehicle.clientVehicleId) return;
+    const firstLoad = seenVehicleId.current === undefined;
+    seenVehicleId.current = vehicle.clientVehicleId;
+    if (firstLoad && !isNew) return;
+    const serial = vehicle.radiatorSerialNumber?.trim();
+    if (!serial) return;
+    const current = getValues('radiatorSerialNumber').trim();
+    if (current && current !== lastFilledSerial.current) return;
+    lastFilledSerial.current = serial;
+    setValue('radiatorSerialNumber', serial, { shouldDirty: true });
+    clearErrors('radiatorSerialNumber');
+  }, [vehicle, isPart, readOnly, isNew, getValues, setValue, clearErrors]);
 
   const choose = (nextClientId: number, nextVehicleId: number | null) => {
     setValue('clientId', nextClientId, { shouldDirty: true, shouldValidate: true });
@@ -195,11 +215,12 @@ export const ReceptionSection = memo(({ readOnly, onOpenClient }: ReceptionSecti
         <Controller
           name="reportedFailureSummary"
           control={control}
-          render={({ field }) => (
+          render={({ field: { ref, ...field } }) => (
             <Box>
               <FieldLabel htmlFor="so-summary">Motivo de ingreso</FieldLabel>
               <TextField
                 {...field}
+                inputRef={ref}
                 id="so-summary"
                 size="small"
                 fullWidth

@@ -19,6 +19,7 @@ export interface ClientVehicleFormValues {
   version: string;
   color: string;
   plate: string;
+  radiatorSerialNumber: string;
   comments: string;
 }
 

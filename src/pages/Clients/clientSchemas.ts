@@ -63,5 +63,10 @@ export const clientVehicleSchema: yup.ObjectSchema<ClientVehicleFormValues> = yu
     .trim()
     .required('Captura las placas; usa «SIN PLACAS» si no tiene.')
     .max(20, 'Las placas no pueden exceder 20 caracteres.'),
+  radiatorSerialNumber: yup
+    .string()
+    .trim()
+    .required('Captura la serie del radiador; usa «SIN SERIE» si no tiene.')
+    .max(50, 'La serie no puede exceder 50 caracteres.'),
   comments: yup.string().trim().max(700).defined(),
 });

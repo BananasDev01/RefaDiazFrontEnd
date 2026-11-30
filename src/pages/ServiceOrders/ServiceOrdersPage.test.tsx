@@ -87,6 +87,25 @@ describe('listado de órdenes', () => {
     expect(requests.every((params) => !params.get('folio'))).toBe(true);
   });
 
+  it('los contadores de las pestañas siguen la búsqueda', async () => {
+    renderList();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar órdenes' }), { target: { value: 'Kia Rio' } });
+    await waitFor(() => {
+      const counted = requests.filter((params) => params.get('limit') === '1' && params.get('q') === 'Kia Rio').map((params) => params.get('status'));
+      expect(counted).toEqual(expect.arrayContaining(['IN_PROGRESS', 'COMPLETED']));
+    }, { timeout: 2000 });
+  });
+
+  it('el vehículo se lee como marca, modelo y color; el cliente queda en segundo plano', async () => {
+    server.use(http.get(`${apiBaseUrl}/services`, () => HttpResponse.json({
+      data: [{ ...order, vehicleSnapshot: { ...order.vehicleSnapshot, brandName: 'BMW', carModelName: 'X3', color: 'blanco' } }],
+      pagination: { limit: 20, offset: 0, total: 1 },
+    })));
+    renderList();
+    const row = await screen.findByRole('link', { name: /4861/ });
+    expect(row).toHaveTextContent(/BMW X3\s*· blanco/);
+  });
+
   it('los números cortos (folio o serie) van a la búsqueda general', async () => {
     renderList('/service-orders?q=4861');
     await waitFor(() => expect(requests.some((params) => params.get('q') === '4861')).toBe(true), { timeout: 2000 });
