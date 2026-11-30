@@ -62,6 +62,11 @@ describe('torres', () => {
     fireEvent.change(input, { target: { value: '1v' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(calls).toBe(1));
+    // Leaving the field after Enter does not save it again.
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: '2v' } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(calls).toBe(2));
   });
 
   it('administra nombres y colores y no deja repetir nombres', async () => {
@@ -74,7 +79,8 @@ describe('torres', () => {
       }),
     );
     wrap(<TowersAdminPage />);
-    expect(await screen.findByText('Ocupada: BMW X3 (5012)')).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'Nombre de la torre 2' })).toHaveValue('2V');
+    expect(screen.queryByText(/BMW X3/)).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Nombre de la nueva torre' }), { target: { value: '1v' } });
     fireEvent.click(screen.getByRole('button', { name: 'Agregar torre' }));

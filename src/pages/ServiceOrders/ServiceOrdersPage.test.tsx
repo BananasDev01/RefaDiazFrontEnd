@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SnackbarProvider } from '../../contexts/SnackbarContext';
 import { server } from '../../mocks/server';
 import type { ServiceOrder } from '../../types/serviceOrder.types';
 import { ServiceOrdersPage } from './ServiceOrdersPage';
@@ -47,9 +48,11 @@ describe('listado de órdenes', () => {
 
   const renderList = (path = '/service-orders') => render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <SnackbarProvider>
       <MemoryRouter initialEntries={[path]}>
         <ServiceOrdersPage />
       </MemoryRouter>
+      </SnackbarProvider>
     </QueryClientProvider>
   );
 

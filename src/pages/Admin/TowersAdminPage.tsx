@@ -12,14 +12,13 @@ import { TOWER_COLORS, TOWER_COLOR_KEYS } from '../../constants/towers';
 import { useTowerMutations, useWorkshopTowers } from '../../hooks/useTowers';
 import type { TowerColor, WorkshopTower } from '../../types/serviceOrder.types';
 
-type DraftTower = { key: string; externalId: string | null; name: string; color: TowerColor; holder: string | null };
+type DraftTower = { key: string; externalId: string | null; name: string; color: TowerColor };
 
 const toDraft = (towers: WorkshopTower[]): DraftTower[] => towers.map((tower) => ({
   key: tower.externalId,
   externalId: tower.externalId,
   name: tower.name,
   color: tower.color,
-  holder: tower.service ? `${tower.service.label} (${tower.service.folioNumber ?? tower.service.folioSeries})` : null,
 }));
 
 const signature = (rows: DraftTower[]) => JSON.stringify(rows.map(({ externalId, name, color }) => ({ externalId, name: name.trim(), color })));
@@ -49,7 +48,7 @@ export const TowersAdminPage = () => {
   const add = () => {
     const name = newName.trim().toUpperCase();
     if (!name) return;
-    setDraft((rows) => [...rows, { key: uuidv4(), externalId: null, name, color: newColor, holder: null }]);
+    setDraft((rows) => [...rows, { key: uuidv4(), externalId: null, name, color: newColor }]);
     setNewName('');
   };
 
@@ -117,7 +116,7 @@ export const TowersAdminPage = () => {
                       fullWidth
                       value={row.name}
                       error={!row.name.trim() || repeated}
-                      helperText={repeated ? 'Nombre repetido' : row.holder ? `Ocupada: ${row.holder}` : undefined}
+                      helperText={repeated ? 'Nombre repetido' : undefined}
                       onChange={(event) => update(row.key, { name: event.target.value.toUpperCase() })}
                       slotProps={{ htmlInput: { 'aria-label': `Nombre de la torre ${index + 1}`, maxLength: 20 } }}
                     />
@@ -135,7 +134,7 @@ export const TowersAdminPage = () => {
                       </Tooltip>
                     ))}
                   </Box>
-                  <Tooltip title={row.holder ? 'Quitar torre (el carro se queda sin torre)' : 'Quitar torre'}>
+                  <Tooltip title="Quitar torre">
                     <IconButton aria-label={`Quitar torre ${row.name}`} onClick={() => setDraft((rows) => rows.filter((candidate) => candidate.key !== row.key))} sx={{ gridColumn: { xs: 4, sm: 'auto' }, gridRow: { xs: 1, sm: 'auto' } }}>
                       <DeleteOutlineIcon fontSize="small" />
                     </IconButton>

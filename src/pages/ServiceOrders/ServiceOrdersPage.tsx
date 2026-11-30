@@ -5,8 +5,6 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import SearchIcon from '@mui/icons-material/Search';
-import SwapVertIcon from '@mui/icons-material/SwapVert';
-import CheckIcon from '@mui/icons-material/Check';
 import {
   Alert,
   Box,
@@ -22,12 +20,10 @@ import {
 } from '@mui/material';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { TowerChip } from '../../components/towers/TowerChip';
-import { TowerPicker } from '../../components/towers/TowerPicker';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useWorkshopTowers } from '../../hooks/useTowers';
 import { useServiceOrders, useServiceOrderStatusCounts } from '../../hooks/useServiceOrders';
-import type { ServiceOrder, ServiceOrderCategory, ServiceOrderSearchParams } from '../../types/serviceOrder.types';
+import type { ServiceOrderCategory, ServiceOrderSearchParams } from '../../types/serviceOrder.types';
 import {
   daysSince,
   detectSearchField,
@@ -121,9 +117,7 @@ export const ServiceOrdersPage = () => {
     : 'Cualquier fecha';
   const inWorkshop = status === 'IN_PROGRESS';
   const showTowers = inWorkshop && !archived;
-  const [assignMode, setAssignMode] = useState(false);
-  const [towerPicker, setTowerPicker] = useState<{ anchor: HTMLElement; order: ServiceOrder } | null>(null);
-  const { towers } = useWorkshopTowers(showTowers && assignMode);
+  const { towers } = useWorkshopTowers(showTowers);
   const rowGrid = showTowers ? `${TOWER_COLUMN}px minmax(0, 1fr)` : '1fr';
 
   return (
@@ -217,19 +211,8 @@ export const ServiceOrdersPage = () => {
             {dateLabel}
           </Button>
           {hasFilters && <Button onClick={() => setSearchParams(category ? { status, category } : { status }, { replace: true })}>Limpiar</Button>}
-          {showTowers && (
-            <Button
-              variant={assignMode ? 'contained' : 'outlined'}
-              disableElevation
-              startIcon={assignMode ? <CheckIcon /> : <SwapVertIcon />}
-              onClick={() => setAssignMode((value) => !value)}
-              sx={{ ml: 'auto', height: 44, borderRadius: 2.5, fontWeight: 600, whiteSpace: 'nowrap' }}
-            >
-              {assignMode ? 'Listo' : 'Asignar torres'}
-            </Button>
-          )}
           {!archived && (
-            <Button startIcon={<Inventory2OutlinedIcon />} onClick={() => update({ status: 'CANCELLED' })} sx={{ ml: showTowers ? 0 : 'auto', color: tone.faint, fontWeight: 500 }}>
+            <Button startIcon={<Inventory2OutlinedIcon />} onClick={() => update({ status: 'CANCELLED' })} sx={{ ml: 'auto', color: tone.faint, fontWeight: 500 }}>
               Ver eliminadas
             </Button>
           )}
@@ -265,11 +248,6 @@ export const ServiceOrdersPage = () => {
         ) : (
           <Box sx={[cardSx, { overflowX: 'auto' }]}>
             <Box sx={{ minWidth: 900 }} aria-busy={isFetching}>
-              {assignMode && showTowers && (
-                <Typography sx={{ px: 2.5, py: 1, bgcolor: tone.primaryTint, color: tone.primaryDark, fontSize: 13, borderBottom: 1, borderColor: tone.border }}>
-                  Escribe la torre y Enter para bajar a la siguiente. Se guarda al momento; si la torre ya la tiene otro carro, se intercambian.
-                </Typography>
-              )}
               <Box sx={{ display: 'grid', gridTemplateColumns: rowGrid, bgcolor: tone.subtle, borderBottom: 1, borderColor: tone.border, fontSize: 12, fontWeight: 700, color: tone.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               {showTowers && <Box component="span" sx={{ pl: 2.5, py: 1.5 }}>Torre</Box>}
               <Box sx={{ display: 'grid', gridTemplateColumns: columns, gap: 2, px: 2.5, py: 1.5 }}>
@@ -293,15 +271,7 @@ export const ServiceOrdersPage = () => {
                   <Box key={order.externalId} sx={{ display: 'grid', gridTemplateColumns: rowGrid, alignItems: 'center', borderBottom: 1, borderColor: tone.divider }}>
                   {showTowers && (
                     <Box sx={{ pl: 2.5, py: 1 }}>
-                      {assignMode ? (
-                        <TowerAssignInput index={index} serviceExternalId={order.externalId} current={order.tower} towers={towers} />
-                      ) : (
-                        <TowerChip
-                          tower={order.tower}
-                          ariaLabel={order.tower ? `Torre ${order.tower.name}, cambiar` : 'Asignar torre'}
-                          onClick={(event) => setTowerPicker({ anchor: event.currentTarget, order })}
-                        />
-                      )}
+                      <TowerAssignInput index={index} serviceExternalId={order.externalId} current={order.tower} towers={towers} />
                     </Box>
                   )}
                   <Box
@@ -353,15 +323,6 @@ export const ServiceOrdersPage = () => {
               </Box>
             </Box>
           </Box>
-        )}
-        {towerPicker && (
-          <TowerPicker
-            anchorEl={towerPicker.anchor}
-            onClose={() => setTowerPicker(null)}
-            serviceExternalId={towerPicker.order.externalId}
-            currentTowerId={towerPicker.order.tower?.externalId ?? null}
-            vehicleLabel={snapshotVehicleHeadline(towerPicker.order).headline}
-          />
         )}
       </PageContainer>
     </PageCanvas>
