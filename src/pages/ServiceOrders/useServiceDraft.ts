@@ -40,6 +40,8 @@ export function useServiceDraft(key: string, externalId: string, form: UseFormRe
   const hasCheckpoint = useRef(Boolean(recovered.current));
   const burstTimer = useRef<number | null>(null);
   const trailingPending = useRef(false);
+  const autoSaveRef = useRef(autoSave);
+  autoSaveRef.current = autoSave;
 
   const checkpoint = () => {
     if (conflict.current) return false;
@@ -100,6 +102,13 @@ export function useServiceDraft(key: string, externalId: string, form: UseFormRe
       if (burstTimer.current !== null) window.clearTimeout(burstTimer.current);
       burstTimer.current = null;
       if (trailingPending.current) { trailingPending.current = false; checkpointRef.current(); }
+      // A new capture left before its idle save still reaches the server.
+      if (autoSaveRef.current && !conflict.current && !isClosed(server.current)) {
+        const values = form.getValues();
+        if (JSON.stringify(values) !== acknowledged.current) {
+          void serviceOrderSchema.isValid(values).then((valid) => { if (valid) void saveRef.current().catch(() => undefined); });
+        }
+      }
       window.removeEventListener('beforeunload', warn);
       document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('storage', otherTab);
@@ -153,12 +162,14 @@ export function useServiceDraft(key: string, externalId: string, form: UseFormRe
   const saveRef = useRef(save); saveRef.current = save;
 
   useEffect(() => {
-    if (!autoSave || (!revision && !recovered.current) || busy || conflict.current || isClosed(server.current)) return;
+    // A new capture is created as soon as it is valid, even before anything is typed
+    // (choosing client and vehicle is enough), then keeps saving after idle.
+    if (!autoSave || busy || conflict.current || isClosed(server.current)) return;
     const timer = window.setTimeout(async () => {
       if (!active.current || !await serviceOrderSchema.isValid(form.getValues())) return;
       if (JSON.stringify(form.getValues()) === acknowledged.current) return;
       void saveRef.current().catch(() => undefined);
-    }, error ? 15000 : 1200);
+    }, error ? 15000 : revision ? 1200 : 300);
     return () => window.clearTimeout(timer);
   }, [autoSave, revision, busy, form, error]);
 

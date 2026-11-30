@@ -13,7 +13,7 @@ import {
   TextField,
 } from '@mui/material';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { BrandModelSelector } from '../../components/common/BrandModelSelector';
 import { useClient, useClientMutations } from '../../hooks/useClients';
@@ -35,6 +35,7 @@ const defaultValues: ClientVehicleFormValues = {
   version: '',
   color: '',
   plate: '',
+  radiatorSerialNumber: '',
   comments: '',
 };
 
@@ -53,8 +54,12 @@ const ClientVehicleDialog = ({ clientId, open, onClose, onCreated }: ClientVehic
   const selectedBrandId = useWatch({ control, name: 'brandId' });
   const plate = normalizePlate(useWatch({ control, name: 'plate' }));
   const { data: client } = useClient(open ? clientId : null);
+  // The vehicle being saved shows up in the client's list before the dialog closes;
+  // it must not be reported as its own duplicate (that was the red flash on save).
+  const [savingExternalId, setSavingExternalId] = useState<string | null>(null);
+  useEffect(() => { if (open) setSavingExternalId(null); }, [open]);
   // The backend rejects repeated plates per client; say so before saving and offer the existing vehicle.
-  const duplicate = plate && !isRepeatablePlate(plate)
+  const duplicate = plate && !isRepeatablePlate(plate) && !savingExternalId
     ? client?.vehicles.find((vehicle) => normalizePlate(vehicle.plateNormalized ?? vehicle.plate) === plate)
     : undefined;
   const duplicateName = duplicate
@@ -88,20 +93,29 @@ const ClientVehicleDialog = ({ clientId, open, onClose, onCreated }: ClientVehic
   const handleCreate = async (values: ClientVehicleFormValues) => {
     if (duplicate) return;
     const externalId = uuidv4();
-    const client = await addClientVehicles({
-      clientId,
-      payload: {
-        vehicle: {
-          externalId,
-          carModelId: values.carModelId ?? undefined,
-          modelYear: values.modelYear ?? undefined,
-          version: values.version.trim() || undefined,
-          color: values.color.trim() || undefined,
-          plate: values.plate.trim() || undefined,
-          comments: values.comments.trim() || undefined,
+    setSavingExternalId(externalId);
+    let client: Client;
+    try {
+      client = await addClientVehicles({
+        clientId,
+        payload: {
+          vehicle: {
+            externalId,
+            carModelId: values.carModelId ?? undefined,
+            modelYear: values.modelYear ?? undefined,
+            version: values.version.trim() || undefined,
+            color: values.color.trim() || undefined,
+            plate: values.plate.trim() || undefined,
+            radiatorSerialNumber: values.radiatorSerialNumber.trim().toUpperCase() || undefined,
+            comments: values.comments.trim() || undefined,
+          },
         },
-      },
-    });
+      });
+    } catch (failure) {
+      // Nothing was saved: plate checks apply again.
+      setSavingExternalId(null);
+      throw failure;
+    }
     const createdVehicle = client.vehicles.find((vehicle) => vehicle.externalId === externalId);
     if (!createdVehicle) {
       throw new Error('El vehículo se guardó, pero no fue posible seleccionarlo automáticamente.');
@@ -159,13 +173,7 @@ const ClientVehicleDialog = ({ clientId, open, onClose, onCreated }: ClientVehic
                 )}
               />
             </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <Controller name="version" control={control} render={({ field }) => <TextField {...field} fullWidth label="Versión (opcional)" />} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <Controller name="color" control={control} render={({ field }) => <TextField {...field} fullWidth label="Color (opcional)" />} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
               <Controller
                 name="plate"
                 control={control}
@@ -193,6 +201,40 @@ const ClientVehicleDialog = ({ clientId, open, onClose, onCreated }: ClientVehic
                   </>
                 )}
               />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Controller
+                name="radiatorSerialNumber"
+                control={control}
+                render={({ field }) => (
+                  <>
+                    <TextField
+                      {...field}
+                      fullWidth
+                      required
+                      label="Serie del radiador"
+                      error={Boolean(errors.radiatorSerialNumber)}
+                      helperText={errors.radiatorSerialNumber?.message ?? 'Se copia a cada orden del vehículo.'}
+                      slotProps={{ htmlInput: { style: { textTransform: 'uppercase' }, maxLength: 50 } }}
+                    />
+                    <Box sx={{ display: 'flex', gap: 1, mt: 1 }}>
+                      <Chip
+                        label="SIN SERIE"
+                        size="small"
+                        variant={field.value.trim().toUpperCase() === 'SIN SERIE' ? 'filled' : 'outlined'}
+                        color="primary"
+                        onClick={() => setValue('radiatorSerialNumber', 'SIN SERIE', { shouldDirty: true, shouldValidate: true })}
+                      />
+                    </Box>
+                  </>
+                )}
+              />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Controller name="version" control={control} render={({ field }) => <TextField {...field} fullWidth label="Versión (opcional)" />} />
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+              <Controller name="color" control={control} render={({ field }) => <TextField {...field} fullWidth label="Color (opcional)" />} />
             </Grid>
             <Grid size={12}>
               <Controller name="comments" control={control} render={({ field }) => <TextField {...field} fullWidth multiline minRows={2} label="Comentarios del vehículo (opcional)" />} />

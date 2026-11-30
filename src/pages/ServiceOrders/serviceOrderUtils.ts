@@ -91,9 +91,9 @@ export const snapshotVehicleHeadline = (order: ServiceOrder) => {
   const brand = getSnapshotText(order.vehicleSnapshot, 'brandName', 'brand_name', 'brand', 'marca');
   const model = getSnapshotText(order.vehicleSnapshot, 'carModelName', 'car_model_name', 'model', 'modelName', 'modelo');
   const year = getSnapshotText(order.vehicleSnapshot, 'modelYear', 'model_year', 'year');
-  return model
-    ? { headline: model, detail: [brand, year].filter(Boolean).join(' ') }
-    : { headline: brand ?? `Vehículo #${order.vehicleId}`, detail: year ?? '' };
+  // The shop says «el BMW blanco»: brand and model lead, the year is secondary.
+  const name = [brand, model].filter(Boolean).join(' ');
+  return { headline: name || `Vehículo #${order.vehicleId}`, detail: year ?? '' };
 };
 
 export const snapshotColor = (order: ServiceOrder) => (order.category === 'PART' ? null : getSnapshotText(order.vehicleSnapshot, 'color'));

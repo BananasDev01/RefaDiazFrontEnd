@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSnackbar } from '../contexts/SnackbarContext';
 import { listQuickPhrases, replaceQuickPhrases } from '../services/ServiceOrderService';
-import type { ServiceQuickPhraseInput } from '../types/serviceOrder.types';
+import type { ServiceQuickPhrase, ServiceQuickPhraseInput } from '../types/serviceOrder.types';
+
+const NO_PHRASES: ServiceQuickPhrase[] = [];
 
 export const quickPhraseQueryKey = ['service-orders', 'quick-phrases', 'IMPORTANT_INFORMATION'] as const;
 
@@ -24,5 +26,5 @@ export const useQuickPhrases = (enabled = true) => {
     onError: (error: Error) => showSnackbar(`No se pudieron guardar las frases: ${error.message}`, 'error'),
   });
 
-  return { phrases: query.data ?? [], isLoading: query.isLoading, isError: query.isError, save };
+  return { phrases: query.data ?? NO_PHRASES, isLoading: query.isLoading, isError: query.isError, save };
 };

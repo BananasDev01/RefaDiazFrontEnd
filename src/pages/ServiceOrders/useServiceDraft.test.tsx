@@ -46,6 +46,20 @@ describe('respaldo y sincronización de borradores', () => {
     expect(createServiceOrder).toHaveBeenCalledTimes(1);
   });
 
+  it('una captura que ya llega con cliente y vehículo se crea sin escribir nada', async () => {
+    setup(undefined, { ...createFormValues(types), clientId: 1, clientVehicleId: 11 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(createServiceOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('al salir antes del guardado por pausa, la captura válida se manda de inmediato', async () => {
+    const { result, unmount } = setup();
+    act(() => { result.current.form.setValue('clientId', 1); result.current.form.setValue('clientVehicleId', 11); });
+    unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(createServiceOrder).toHaveBeenCalledTimes(1);
+  });
+
   it('una orden de pieza se crea con el cliente y sin vehículo', async () => {
     const { result } = setup();
     act(() => {

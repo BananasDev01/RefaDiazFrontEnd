@@ -221,6 +221,7 @@ const originalMockClients: Client[] = [
         color: 'Gris',
         plate: 'RKU483B',
         plateNormalized: 'RKU483B',
+        radiatorSerialNumber: '22553',
         comments: null,
         active: true,
         carModel: {
@@ -278,6 +279,7 @@ const vehicleFromInput = (input: ClientVehicleInput, clientVehicleId: number) =>
     color: input.color ?? null,
     plate: input.plate ?? null,
     plateNormalized: input.plate?.replace(/[^a-zA-Z0-9]/g, '').toUpperCase() ?? null,
+    radiatorSerialNumber: input.radiatorSerialNumber ?? null,
     comments: input.comments ?? null,
     active: true,
     carModel: carModel
@@ -323,6 +325,9 @@ const buildVehicleNoteFromPayload = (
 };
 
 export const handlers = [
+  // Shared workshop catalogs; tests that need data override them with server.use.
+  http.get(`${apiBaseUrl}/services/towers`, () => HttpResponse.json([])),
+  http.get(`${apiBaseUrl}/services/quick-phrases`, () => HttpResponse.json([])),
   http.get(`${apiBaseUrl}/clients`, ({ request }) => {
     const url = new URL(request.url);
     const query = url.searchParams.get('q')?.toLowerCase() ?? '';

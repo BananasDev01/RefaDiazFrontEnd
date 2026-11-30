@@ -181,6 +181,16 @@ describe('editor de órdenes', { timeout: 20_000 }, () => {
     expect(screen.queryByRole('button', { name: 'Completar y entregar' })).not.toBeInTheDocument();
   });
 
+  it('una captura nueva trae la serie del vehículo y avisa si sales sin motivo de ingreso', async () => {
+    server.use(http.post(`${apiBaseUrl}/services`, () => HttpResponse.json({ ...order, folioNumber: null, reportedFailures: [], status: 'IN_PROGRESS' }, { status: 201 })));
+    renderEditor({ order: undefined, draftId: 'b0d8c6a2-6f37-4d7d-9a35-31b2c1f0a333', initialClientId: 1, initialVehicleId: 11 });
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /Número o serie del radiador/ })).toHaveValue('22553'));
+    fireEvent.click(screen.getByRole('button', { name: 'Órdenes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Falta el motivo de ingreso' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Capturar motivo' }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /Motivo de ingreso/ })).toHaveFocus());
+  });
+
   it('una orden de pieza pide descripción y oculta las advertencias del motor', () => {
     renderEditor({ order: { ...order, category: 'PART', partDescription: 'Radiador de Tsuru 2004', clientVehicleId: null, vehicleId: null } });
     expect(screen.getByRole('textbox', { name: 'Descripción de la pieza' })).toHaveValue('Radiador de Tsuru 2004');

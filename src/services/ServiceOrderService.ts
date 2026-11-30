@@ -7,6 +7,8 @@ import type {
   ServiceOrderUpdateRequest,
   ServiceQuickPhrase,
   ServiceQuickPhraseInput,
+  WorkshopTower,
+  WorkshopTowerInput,
 } from '../types/serviceOrder.types';
 import axiosInstance from './axiosConfig';
 
@@ -33,6 +35,20 @@ export const listQuickPhrases = async (): Promise<ServiceQuickPhrase[]> => {
 /** Replaces the whole shared list: edits, order, additions and removals in one call. */
 export const replaceQuickPhrases = async (phrases: ServiceQuickPhraseInput[]): Promise<ServiceQuickPhrase[]> => {
   return axiosInstance.put(`${SERVICES_ENDPOINT}/quick-phrases`, { field: 'IMPORTANT_INFORMATION', phrases });
+};
+
+export const listWorkshopTowers = async (): Promise<WorkshopTower[]> => {
+  return axiosInstance.get(`${SERVICES_ENDPOINT}/towers`);
+};
+
+/** Replaces the whole tower list: names, colors, order, additions and removals. */
+export const replaceWorkshopTowers = async (towers: WorkshopTowerInput[]): Promise<WorkshopTower[]> => {
+  return axiosInstance.put(`${SERVICES_ENDPOINT}/towers`, { towers });
+};
+
+/** Assigns (or clears with null) the tower of an in-progress order; an occupied tower swaps. */
+export const assignServiceTower = async (serviceExternalId: string, towerExternalId: string | null): Promise<WorkshopTower[]> => {
+  return axiosInstance.put(`${SERVICES_ENDPOINT}/${serviceExternalId}/tower`, { towerExternalId });
 };
 
 export const createServiceOrder = async (

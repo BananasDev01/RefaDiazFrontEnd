@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { SnackbarProvider } from '../../contexts/SnackbarContext';
 import { server } from '../../mocks/server';
 import type { ServiceOrder } from '../../types/serviceOrder.types';
 import { ServiceOrdersPage } from './ServiceOrdersPage';
@@ -47,9 +48,11 @@ describe('listado de órdenes', () => {
 
   const renderList = (path = '/service-orders') => render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <SnackbarProvider>
       <MemoryRouter initialEntries={[path]}>
         <ServiceOrdersPage />
       </MemoryRouter>
+      </SnackbarProvider>
     </QueryClientProvider>
   );
 
@@ -82,6 +85,25 @@ describe('listado de órdenes', () => {
     await waitFor(() => expect(requests.some((params) => params.get('phone') === '812 504 9511')).toBe(true), { timeout: 2000 });
     expect(await screen.findByText('Por celular')).toBeInTheDocument();
     expect(requests.every((params) => !params.get('folio'))).toBe(true);
+  });
+
+  it('los contadores de las pestañas siguen la búsqueda', async () => {
+    renderList();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Buscar órdenes' }), { target: { value: 'Kia Rio' } });
+    await waitFor(() => {
+      const counted = requests.filter((params) => params.get('limit') === '1' && params.get('q') === 'Kia Rio').map((params) => params.get('status'));
+      expect(counted).toEqual(expect.arrayContaining(['IN_PROGRESS', 'COMPLETED']));
+    }, { timeout: 2000 });
+  });
+
+  it('el vehículo se lee como marca, modelo y color; el cliente queda en segundo plano', async () => {
+    server.use(http.get(`${apiBaseUrl}/services`, () => HttpResponse.json({
+      data: [{ ...order, vehicleSnapshot: { ...order.vehicleSnapshot, brandName: 'BMW', carModelName: 'X3', color: 'blanco' } }],
+      pagination: { limit: 20, offset: 0, total: 1 },
+    })));
+    renderList();
+    const row = await screen.findByRole('link', { name: /4861/ });
+    expect(row).toHaveTextContent(/BMW X3\s*· blanco/);
   });
 
   it('los números cortos (folio o serie) van a la búsqueda general', async () => {

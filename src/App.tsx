@@ -25,6 +25,7 @@ import { ServiceOrdersPage } from './pages/ServiceOrders/ServiceOrdersPage'
 import { NewServiceOrderPage, ServiceOrderEditorPage } from './pages/ServiceOrders/ServiceOrderPages'
 import { ClientDetailPage } from './pages/Clients/ClientDetailPage'
 import { ReleaseHistoryPage } from './pages/Releases/ReleaseHistoryPage'
+import { TowersAdminPage } from './pages/Admin/TowersAdminPage'
 
 // Crear instancia de QueryClient
 const queryClient = new QueryClient({
@@ -77,6 +78,7 @@ function App() {
                     <Route index element={<Admin />} />
                     <Route path="users" element={<Users />} />
                     <Route path="brands" element={<Brands />} />
+                    <Route path="towers" element={<TowersAdminPage />} />
                   </Route>
                   <Route path="users" element={<Navigate to="/admin/users" replace />} />
                   <Route path="releases" element={<ReleaseHistoryPage />} />

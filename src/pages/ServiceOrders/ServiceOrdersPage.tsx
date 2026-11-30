@@ -20,9 +20,11 @@ import {
 } from '@mui/material';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { TowerChip } from '../../components/towers/TowerChip';
+import { TowerPicker } from '../../components/towers/TowerPicker';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useServiceOrders, useServiceOrderStatusCounts } from '../../hooks/useServiceOrders';
-import type { ServiceOrderCategory, ServiceOrderSearchParams } from '../../types/serviceOrder.types';
+import type { ServiceOrder, ServiceOrderCategory, ServiceOrderSearchParams } from '../../types/serviceOrder.types';
 import {
   daysSince,
   detectSearchField,
@@ -55,6 +57,8 @@ const categoryFilters: { value: ServiceOrderCategory | null; label: string }[] =
 const isCategory = (value: string | null): value is ServiceOrderCategory => value === 'VEHICLE' || value === 'PART';
 // The vehicle comes right after the folio: the shop finds orders by the car, not the client.
 const columns = '100px minmax(0, 1.7fr) minmax(0, 1.1fr) 170px 120px 24px';
+// In the workshop the tower goes first: cars and keys are found by it.
+const TOWER_COLUMN = 84;
 const formatDateTime = (value?: string | null) => (value
   ? new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
   : '');
@@ -99,7 +103,14 @@ export const ServiceOrdersPage = () => {
   }, [category, dateFrom, dateTo, debouncedQuery, page, searchField, status]);
 
   const { data, isLoading, isFetching, isError, error, refetch } = useServiceOrders(filters, !invalidDates);
-  const counts = useServiceOrderStatusCounts(undefined, category);
+  // The tab counts follow the search, so «Kia Rio» shows how many are in each tab.
+  const countFilters = useMemo(() => ({
+    category: filters.category,
+    dateFrom: filters.dateFrom,
+    dateTo: filters.dateTo,
+    ...(debouncedQuery ? { [searchField]: debouncedQuery } : {}),
+  }), [filters.category, filters.dateFrom, filters.dateTo, debouncedQuery, searchField]);
+  const counts = useServiceOrderStatusCounts(countFilters);
   const orders = data?.data ?? [];
   const total = data?.pagination.total ?? 0;
   // A search with no results may match a deleted folio; say so instead of «nothing found».
@@ -112,6 +123,9 @@ export const ServiceOrdersPage = () => {
     ? `${dateFrom ? formatShortDate(dateFrom) : 'Inicio'} – ${dateTo ? formatShortDate(dateTo) : 'hoy'}`
     : 'Cualquier fecha';
   const inWorkshop = status === 'IN_PROGRESS';
+  const showTowers = inWorkshop && !archived;
+  const [towerPicker, setTowerPicker] = useState<{ anchor: HTMLElement; order: ServiceOrder } | null>(null);
+  const rowGrid = showTowers ? `${TOWER_COLUMN}px minmax(0, 1fr)` : '1fr';
 
   return (
     <PageCanvas>
@@ -175,7 +189,7 @@ export const ServiceOrdersPage = () => {
           <TextField
             value={query}
             onChange={(event) => update({ q: event.target.value })}
-            placeholder="Folio, cliente, celular, vehículo, placas o serie"
+            placeholder="Folio, cliente, celular, vehículo, placas, serie o torre"
             slotProps={{
               htmlInput: { 'aria-label': 'Buscar órdenes' },
               input: {
@@ -241,8 +255,11 @@ export const ServiceOrdersPage = () => {
         ) : (
           <Box sx={[cardSx, { overflowX: 'auto' }]}>
             <Box sx={{ minWidth: 900 }} aria-busy={isFetching}>
-              <Box sx={{ display: 'grid', gridTemplateColumns: columns, gap: 2, px: 2.5, py: 1.5, bgcolor: tone.subtle, borderBottom: 1, borderColor: tone.border, fontSize: 12, fontWeight: 700, color: tone.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <Box sx={{ display: 'grid', gridTemplateColumns: rowGrid, bgcolor: tone.subtle, borderBottom: 1, borderColor: tone.border, fontSize: 12, fontWeight: 700, color: tone.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              {showTowers && <Box component="span" sx={{ pl: 2.5, py: 1.5 }}>Torre</Box>}
+              <Box sx={{ display: 'grid', gridTemplateColumns: columns, gap: 2, px: 2.5, py: 1.5 }}>
                 <span>Folio</span><span>Vehículo o pieza y motivo</span><span>Cliente</span><span>{archived ? 'Eliminada' : inWorkshop ? 'Abierta' : 'Ingreso'}</span><Box component="span" sx={{ textAlign: 'right' }}>Total</Box><span />
+              </Box>
               </Box>
               {isLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
@@ -258,19 +275,28 @@ export const ServiceOrdersPage = () => {
                 const days = daysSince(order.serviceDate);
                 const { headline, detail } = snapshotVehicleHeadline(order);
                 return (
+                  <Box key={order.externalId} sx={{ display: 'grid', gridTemplateColumns: rowGrid, alignItems: 'center', borderBottom: 1, borderColor: tone.divider }}>
+                  {showTowers && (
+                    <Box sx={{ pl: 2.5, py: 1 }}>
+                      <TowerChip
+                        tower={order.tower}
+                        ariaLabel={order.tower ? `Torre ${order.tower.name}, cambiar` : 'Asignar torre'}
+                        onClick={(event) => setTowerPicker({ anchor: event.currentTarget, order })}
+                      />
+                    </Box>
+                  )}
                   <Box
-                    key={order.externalId}
                     component={Link}
                     to={`/service-orders/${order.externalId}?returnTo=${encodeURIComponent(returnUrl)}`}
-                    sx={{ display: 'grid', gridTemplateColumns: columns, gap: 2, px: 2.5, py: 1.75, borderBottom: 1, borderColor: tone.divider, alignItems: 'center', textDecoration: 'none', color: tone.text, opacity: isFetching && !isLoading ? 0.6 : 1, '&:hover': { bgcolor: '#F8FAFC' }, '&:focus-visible': { outline: `2px solid ${tone.primary}`, outlineOffset: -2 } }}
+                    sx={{ display: 'grid', gridTemplateColumns: columns, gap: 2, px: 2.5, py: 1.75, alignItems: 'center', textDecoration: 'none', color: tone.text, opacity: isFetching && !isLoading ? 0.6 : 1, '&:hover': { bgcolor: '#F8FAFC' }, '&:focus-visible': { outline: `2px solid ${tone.primary}`, outlineOffset: -2 } }}
                   >
                     <Box component="span" sx={{ fontWeight: 700, color: tone.primary, fontVariantNumeric: 'tabular-nums' }}>{folioLabel(order)}</Box>
                     <Box component="span" sx={{ minWidth: 0 }}>
                       <Box component="span" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1, rowGap: 0.25, minWidth: 0 }}>
                         <CategoryIcon category={order.category} />
                         <Box component="span" title={headline} sx={{ fontSize: 16, fontWeight: 700, color: order.category === 'PART' ? tone.partInk : tone.primary, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{headline}</Box>
+                        {snapshotColor(order) && <Box component="span" sx={{ color: tone.ink, fontSize: 15, fontWeight: 700 }}>· {snapshotColor(order)}</Box>}
                         {detail && <Box component="span" sx={{ color: tone.muted, fontSize: 13 }}>{detail}</Box>}
-                        {snapshotColor(order) && <Box component="span" sx={{ color: tone.muted, fontSize: 13 }}>· {snapshotColor(order)}</Box>}
                         <PlateBadge plate={snapshotPlate(order)} size="sm" />
                       </Box>
                       <Box component="span" sx={{ display: 'block', color: tone.faint, fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -278,7 +304,7 @@ export const ServiceOrdersPage = () => {
                       </Box>
                     </Box>
                     <Box component="span" sx={{ minWidth: 0 }}>
-                      <Box component="span" sx={{ display: 'block', fontWeight: 500, color: tone.text, fontSize: 14 }}>{snapshotClientName(order)}</Box>
+                      <Box component="span" sx={{ display: 'block', fontWeight: 400, color: tone.muted, fontSize: 14 }}>{snapshotClientName(order)}</Box>
                       <Box component="span" sx={{ display: 'block', color: tone.faint, fontSize: 12 }}>{snapshotPhones(order)}</Box>
                     </Box>
                     {archived ? (
@@ -296,6 +322,7 @@ export const ServiceOrdersPage = () => {
                     <Box component="span" sx={{ textAlign: 'right', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{formatMoney(order.total)}</Box>
                     <ChevronRightIcon sx={{ color: '#9AA6B8' }} fontSize="small" />
                   </Box>
+                  </Box>
                 );
               })}
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 2.5, py: 1.5, color: tone.faint }}>
@@ -307,6 +334,15 @@ export const ServiceOrdersPage = () => {
               </Box>
             </Box>
           </Box>
+        )}
+        {towerPicker && (
+          <TowerPicker
+            anchorEl={towerPicker.anchor}
+            onClose={() => setTowerPicker(null)}
+            serviceExternalId={towerPicker.order.externalId}
+            currentTowerId={towerPicker.order.tower?.externalId ?? null}
+            vehicleLabel={snapshotVehicleHeadline(towerPicker.order).headline}
+          />
         )}
       </PageContainer>
     </PageCanvas>
