@@ -8,6 +8,7 @@ import {
 } from '@mui/material';
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
 import DirectionsCarIcon from '@mui/icons-material/DirectionsCar';
+import ViewColumnOutlinedIcon from '@mui/icons-material/ViewColumnOutlined';
 import PageHeader from '../../components/common/PageHeader';
 
 const adminMenuItems = [
@@ -22,6 +23,12 @@ const adminMenuItems = [
     description: 'Administra el catálogo de marcas.',
     icon: <DirectionsCarIcon fontSize="large" color="primary" />,
     path: '/admin/brands',
+  },
+  {
+    title: 'Torres',
+    description: 'Nombres y colores de las torres del taller.',
+    icon: <ViewColumnOutlinedIcon fontSize="large" color="primary" />,
+    path: '/admin/towers',
   },
 ];
 

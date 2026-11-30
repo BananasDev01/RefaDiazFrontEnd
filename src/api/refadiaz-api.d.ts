@@ -234,6 +234,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services/towers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Listar las torres del taller y qué orden ocupa cada una */
+        get: operations["listWorkshopTowers"];
+        /**
+         * Reemplazar la lista completa de torres
+         * @description Edita, reordena, agrega y desactiva torres en una sola operación. Las torres que no vengan se desactivan y liberan su carro.
+         */
+        put: operations["replaceWorkshopTowers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceExternalId}/tower": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Asignar, cambiar o quitar la torre de una orden en progreso
+         * @description Si la torre ya la tiene otra orden, las dos intercambian torre. No cambia la versión de la orden.
+         */
+        put: operations["assignServiceTower"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services/{serviceExternalId}": {
         parameters: {
             query?: never;
@@ -717,6 +758,36 @@ export interface components {
             expectedVersion: number;
             reason: string;
         };
+        /** @enum {string} */
+        TowerColor: "GREEN" | "RED" | "BLUE" | "YELLOW" | "PURPLE" | "GRAY";
+        ServiceTower: {
+            /** Format: uuid */
+            externalId: string;
+            name: string;
+            color: components["schemas"]["TowerColor"];
+        };
+        WorkshopTower: {
+            /** Format: uuid */
+            externalId: string;
+            name: string;
+            color: components["schemas"]["TowerColor"];
+            displayOrder: number;
+            service?: {
+                /** Format: uuid */
+                externalId: string;
+                folioSeries: string;
+                folioNumber?: number | null;
+                label: string;
+            } | null;
+        };
+        WorkshopTowerListRequest: {
+            towers: {
+                /** Format: uuid */
+                externalId?: string | null;
+                name: string;
+                color: components["schemas"]["TowerColor"];
+            }[];
+        };
         ServiceQuickPhrase: {
             /** Format: uuid */
             externalId: string;
@@ -788,6 +859,8 @@ export interface components {
             cancellationReason?: components["schemas"]["NullableString"];
             cancelledByName?: components["schemas"]["NullableString"];
             internalNote?: components["schemas"]["NullableString"];
+            /** @description Torre donde está el carro hoy; solo en órdenes en progreso. */
+            tower?: components["schemas"]["ServiceTower"] | null;
             serviceDate?: components["schemas"]["NullableDate"];
             clientVehicleId?: number | null;
             clientId: number;
@@ -1675,6 +1748,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceQuickPhrase"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    listWorkshopTowers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Torres activas en su orden, con el carro que ocupa cada una */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopTower"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    replaceWorkshopTowers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkshopTowerListRequest"];
+            };
+        };
+        responses: {
+            /** @description Torres activas en su orden, con el carro que ocupa cada una */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopTower"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    assignServiceTower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceExternalId: components["parameters"]["ServiceExternalIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    towerExternalId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Torres activas en su orden, con el carro que ocupa cada una */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopTower"][];
                 };
             };
             400: components["responses"]["BadRequest"];

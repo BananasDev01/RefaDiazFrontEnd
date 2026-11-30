@@ -22,6 +22,7 @@ import { useCallback, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
+import { OrderTowerControl } from '../../components/towers/OrderTowerControl';
 import { useClient } from '../../hooks/useClients';
 import { useServiceOrderMutations } from '../../hooks/useServiceOrders';
 import type { ReportedFailureType, ServiceOrder, ServiceOrderCategory, ServiceOrderFormValues } from '../../types/serviceOrder.types';
@@ -34,7 +35,7 @@ import { DiagnosisSection } from './editor/DiagnosisSection';
 import { ReceptionSection } from './editor/ReceptionSection';
 import { SummaryAside } from './editor/SummaryAside';
 import { usePdfDocuments } from './editor/usePdfDocuments';
-import { daysLabel, daysSince, folioLabel, formatMoney, formatShortDate, vehicleName } from './serviceOrderUtils';
+import { daysLabel, daysSince, folioLabel, formatMoney, formatShortDate, snapshotVehicleHeadline, vehicleName } from './serviceOrderUtils';
 import { useTotals } from './editor/useFormSelector';
 import { CategoryPill, PageCanvas, PageContainer, StatusPill } from './ui';
 import { APP_BAR_HEIGHT, tone } from './tokens';
@@ -188,12 +189,15 @@ export const ServiceOrderEditor = ({ order: initialOrder, failureTypes, draftId,
               </Button>
               <Box sx={{ width: '1px', height: 28, bgcolor: tone.border }} />
               <Box sx={{ minWidth: 0, flex: '1 1 320px' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-                  <Typography component="h1" sx={{ fontSize: 22, fontWeight: 700, color: tone.ink }}>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 1.25, rowGap: 0.5 }}>
+                  <Typography component="h1" sx={{ fontSize: 22, fontWeight: 700, color: tone.ink, whiteSpace: 'nowrap' }}>
                     {order ? `Orden ${folioLabel(order)}` : 'Nueva orden'}
                   </Typography>
                   <CategoryPill category={category} />
                   {order && <StatusPill status={order.status} />}
+                  {order?.status === 'IN_PROGRESS' && (
+                    <OrderTowerControl serviceExternalId={order.externalId} vehicleLabel={snapshotVehicleHeadline(order).headline} />
+                  )}
                 </Box>
                 {subtitle && <Typography sx={{ color: tone.faint, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{subtitle}</Typography>}
               </Box>

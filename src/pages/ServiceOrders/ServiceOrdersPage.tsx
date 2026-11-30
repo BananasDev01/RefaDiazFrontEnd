@@ -5,6 +5,8 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import SearchIcon from '@mui/icons-material/Search';
+import SwapVertIcon from '@mui/icons-material/SwapVert';
+import CheckIcon from '@mui/icons-material/Check';
 import {
   Alert,
   Box,
@@ -20,9 +22,12 @@ import {
 } from '@mui/material';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { TowerChip } from '../../components/towers/TowerChip';
+import { TowerPicker } from '../../components/towers/TowerPicker';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useWorkshopTowers } from '../../hooks/useTowers';
 import { useServiceOrders, useServiceOrderStatusCounts } from '../../hooks/useServiceOrders';
-import type { ServiceOrderCategory, ServiceOrderSearchParams } from '../../types/serviceOrder.types';
+import type { ServiceOrder, ServiceOrderCategory, ServiceOrderSearchParams } from '../../types/serviceOrder.types';
 import {
   daysSince,
   detectSearchField,
@@ -36,6 +41,7 @@ import {
   snapshotPlate,
   snapshotVehicleHeadline,
 } from './serviceOrderUtils';
+import { TowerAssignInput } from './TowerAssignInput';
 import { AgePill, CategoryIcon, PageCanvas, PageContainer, PlateBadge } from './ui';
 import { cardSx, inputSx, tone } from './tokens';
 
@@ -55,6 +61,8 @@ const categoryFilters: { value: ServiceOrderCategory | null; label: string }[] =
 const isCategory = (value: string | null): value is ServiceOrderCategory => value === 'VEHICLE' || value === 'PART';
 // The vehicle comes right after the folio: the shop finds orders by the car, not the client.
 const columns = '100px minmax(0, 1.7fr) minmax(0, 1.1fr) 170px 120px 24px';
+// In the workshop the tower goes first: cars and keys are found by it.
+const TOWER_COLUMN = 84;
 const formatDateTime = (value?: string | null) => (value
   ? new Date(value).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
   : '');
@@ -112,6 +120,11 @@ export const ServiceOrdersPage = () => {
     ? `${dateFrom ? formatShortDate(dateFrom) : 'Inicio'} – ${dateTo ? formatShortDate(dateTo) : 'hoy'}`
     : 'Cualquier fecha';
   const inWorkshop = status === 'IN_PROGRESS';
+  const showTowers = inWorkshop && !archived;
+  const [assignMode, setAssignMode] = useState(false);
+  const [towerPicker, setTowerPicker] = useState<{ anchor: HTMLElement; order: ServiceOrder } | null>(null);
+  const { towers } = useWorkshopTowers(showTowers && assignMode);
+  const rowGrid = showTowers ? `${TOWER_COLUMN}px minmax(0, 1fr)` : '1fr';
 
   return (
     <PageCanvas>
@@ -175,7 +188,7 @@ export const ServiceOrdersPage = () => {
           <TextField
             value={query}
             onChange={(event) => update({ q: event.target.value })}
-            placeholder="Folio, cliente, celular, vehículo, placas o serie"
+            placeholder="Folio, cliente, celular, vehículo, placas, serie o torre"
             slotProps={{
               htmlInput: { 'aria-label': 'Buscar órdenes' },
               input: {
@@ -204,8 +217,19 @@ export const ServiceOrdersPage = () => {
             {dateLabel}
           </Button>
           {hasFilters && <Button onClick={() => setSearchParams(category ? { status, category } : { status }, { replace: true })}>Limpiar</Button>}
+          {showTowers && (
+            <Button
+              variant={assignMode ? 'contained' : 'outlined'}
+              disableElevation
+              startIcon={assignMode ? <CheckIcon /> : <SwapVertIcon />}
+              onClick={() => setAssignMode((value) => !value)}
+              sx={{ ml: 'auto', height: 44, borderRadius: 2.5, fontWeight: 600, whiteSpace: 'nowrap' }}
+            >
+              {assignMode ? 'Listo' : 'Asignar torres'}
+            </Button>
+          )}
           {!archived && (
-            <Button startIcon={<Inventory2OutlinedIcon />} onClick={() => update({ status: 'CANCELLED' })} sx={{ ml: 'auto', color: tone.faint, fontWeight: 500 }}>
+            <Button startIcon={<Inventory2OutlinedIcon />} onClick={() => update({ status: 'CANCELLED' })} sx={{ ml: showTowers ? 0 : 'auto', color: tone.faint, fontWeight: 500 }}>
               Ver eliminadas
             </Button>
           )}
@@ -241,8 +265,16 @@ export const ServiceOrdersPage = () => {
         ) : (
           <Box sx={[cardSx, { overflowX: 'auto' }]}>
             <Box sx={{ minWidth: 900 }} aria-busy={isFetching}>
-              <Box sx={{ display: 'grid', gridTemplateColumns: columns, gap: 2, px: 2.5, py: 1.5, bgcolor: tone.subtle, borderBottom: 1, borderColor: tone.border, fontSize: 12, fontWeight: 700, color: tone.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              {assignMode && showTowers && (
+                <Typography sx={{ px: 2.5, py: 1, bgcolor: tone.primaryTint, color: tone.primaryDark, fontSize: 13, borderBottom: 1, borderColor: tone.border }}>
+                  Escribe la torre y Enter para bajar a la siguiente. Se guarda al momento; si la torre ya la tiene otro carro, se intercambian.
+                </Typography>
+              )}
+              <Box sx={{ display: 'grid', gridTemplateColumns: rowGrid, bgcolor: tone.subtle, borderBottom: 1, borderColor: tone.border, fontSize: 12, fontWeight: 700, color: tone.muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              {showTowers && <Box component="span" sx={{ pl: 2.5, py: 1.5 }}>Torre</Box>}
+              <Box sx={{ display: 'grid', gridTemplateColumns: columns, gap: 2, px: 2.5, py: 1.5 }}>
                 <span>Folio</span><span>Vehículo o pieza y motivo</span><span>Cliente</span><span>{archived ? 'Eliminada' : inWorkshop ? 'Abierta' : 'Ingreso'}</span><Box component="span" sx={{ textAlign: 'right' }}>Total</Box><span />
+              </Box>
               </Box>
               {isLoading ? (
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress /></Box>
@@ -254,15 +286,28 @@ export const ServiceOrdersPage = () => {
                   </Typography>
                   <Typography sx={{ color: tone.faint }}>{hasFilters ? 'Revisa lo que escribiste o limpia los filtros.' : 'Las órdenes aparecerán aquí al registrarlas.'}</Typography>
                 </Stack>
-              ) : orders.map((order) => {
+              ) : orders.map((order, index) => {
                 const days = daysSince(order.serviceDate);
                 const { headline, detail } = snapshotVehicleHeadline(order);
                 return (
+                  <Box key={order.externalId} sx={{ display: 'grid', gridTemplateColumns: rowGrid, alignItems: 'center', borderBottom: 1, borderColor: tone.divider }}>
+                  {showTowers && (
+                    <Box sx={{ pl: 2.5, py: 1 }}>
+                      {assignMode ? (
+                        <TowerAssignInput index={index} serviceExternalId={order.externalId} current={order.tower} towers={towers} />
+                      ) : (
+                        <TowerChip
+                          tower={order.tower}
+                          ariaLabel={order.tower ? `Torre ${order.tower.name}, cambiar` : 'Asignar torre'}
+                          onClick={(event) => setTowerPicker({ anchor: event.currentTarget, order })}
+                        />
+                      )}
+                    </Box>
+                  )}
                   <Box
-                    key={order.externalId}
                     component={Link}
                     to={`/service-orders/${order.externalId}?returnTo=${encodeURIComponent(returnUrl)}`}
-                    sx={{ display: 'grid', gridTemplateColumns: columns, gap: 2, px: 2.5, py: 1.75, borderBottom: 1, borderColor: tone.divider, alignItems: 'center', textDecoration: 'none', color: tone.text, opacity: isFetching && !isLoading ? 0.6 : 1, '&:hover': { bgcolor: '#F8FAFC' }, '&:focus-visible': { outline: `2px solid ${tone.primary}`, outlineOffset: -2 } }}
+                    sx={{ display: 'grid', gridTemplateColumns: columns, gap: 2, px: 2.5, py: 1.75, alignItems: 'center', textDecoration: 'none', color: tone.text, opacity: isFetching && !isLoading ? 0.6 : 1, '&:hover': { bgcolor: '#F8FAFC' }, '&:focus-visible': { outline: `2px solid ${tone.primary}`, outlineOffset: -2 } }}
                   >
                     <Box component="span" sx={{ fontWeight: 700, color: tone.primary, fontVariantNumeric: 'tabular-nums' }}>{folioLabel(order)}</Box>
                     <Box component="span" sx={{ minWidth: 0 }}>
@@ -296,6 +341,7 @@ export const ServiceOrdersPage = () => {
                     <Box component="span" sx={{ textAlign: 'right', fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{formatMoney(order.total)}</Box>
                     <ChevronRightIcon sx={{ color: '#9AA6B8' }} fontSize="small" />
                   </Box>
+                  </Box>
                 );
               })}
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: 2.5, py: 1.5, color: tone.faint }}>
@@ -307,6 +353,15 @@ export const ServiceOrdersPage = () => {
               </Box>
             </Box>
           </Box>
+        )}
+        {towerPicker && (
+          <TowerPicker
+            anchorEl={towerPicker.anchor}
+            onClose={() => setTowerPicker(null)}
+            serviceExternalId={towerPicker.order.externalId}
+            currentTowerId={towerPicker.order.tower?.externalId ?? null}
+            vehicleLabel={snapshotVehicleHeadline(towerPicker.order).headline}
+          />
         )}
       </PageContainer>
     </PageCanvas>

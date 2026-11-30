@@ -323,6 +323,9 @@ const buildVehicleNoteFromPayload = (
 };
 
 export const handlers = [
+  // Shared workshop catalogs; tests that need data override them with server.use.
+  http.get(`${apiBaseUrl}/services/towers`, () => HttpResponse.json([])),
+  http.get(`${apiBaseUrl}/services/quick-phrases`, () => HttpResponse.json([])),
   http.get(`${apiBaseUrl}/clients`, ({ request }) => {
     const url = new URL(request.url);
     const query = url.searchParams.get('q')?.toLowerCase() ?? '';
